@@ -1,0 +1,157 @@
+# OpenHands Ext v1 — full stack docker-compose
+# Brings up: Canvas frontend, Forge-OH BFF, agent-server, MCP servers
+
+version: "3.9"
+
+services:
+  canvas:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.canvas
+    ports:
+      - "3002:3002"
+    environment:
+      - VITE_FRONTEND_PORT=3002
+      - VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL:-http://localhost:8000}
+      - VITE_SESSION_API_KEY=${VITE_SESSION_API_KEY:-}
+      - VITE_FORGE_BFF_URL=${VITE_FORGE_BFF_URL:-http://localhost:8081}
+      - VITE_FORGE_BFF_API_KEY=${VITE_FORGE_BFF_API_KEY:-}
+      - VITE_ENABLE_BROWSER_TOOLS=${VITE_ENABLE_BROWSER_TOOLS:-true}
+      - VITE_WORKING_DIR=${VITE_WORKING_DIR:-/workspace}
+    depends_on:
+      forge-oh-bff:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  forge-oh-bff:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.forge-oh-bff
+    ports:
+      - "8081:8081"
+    environment:
+      - AGENT_SERVER_URL=${AGENT_SERVER_URL:-http://localhost:18000}
+      - SESSION_API_KEY=${SESSION_API_KEY:-}
+      - MCP_SERVERS_DIR=${MCP_SERVERS_DIR:-/app/mcp_servers}
+    depends_on:
+      agent-server:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  agent-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.agent-server
+    ports:
+      - "18000:18000"
+    environment:
+      - VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL:-http://localhost:8000}
+      - VITE_SESSION_API_KEY=${VITE_SESSION_API_KEY:-}
+      - MCP_SERVERS_DIR=${MCP_SERVERS_DIR:-/app/mcp_servers}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  episodic-memory:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+      args:
+        SERVER: episodic_memory
+    expose:
+      - "7001"
+    environment:
+      - MEMORY_DIR=${MEMORY_DIR:-/data/memory}
+    volumes:
+      - episodic-memory-data:/data/memory
+    restart: unless-stopped
+    depends_on:
+      agent-server:
+        condition: service_healthy
+
+  inference-backends:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+      args:
+        SERVER: inference_backends
+    expose:
+      - "7002"
+    environment:
+      - VLLM_URL=${VLLM_URL:-http://localhost:8100}
+      - LLAMA_CPP_URL=${LLAMA_CPP_URL:-http://localhost:8082}
+      - EMBEDDER_URL=${EMBEDDER_URL:-http://localhost:8090}
+    restart: unless-stopped
+    depends_on:
+      agent-server:
+        condition: service_healthy
+
+  repograph:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+      args:
+        SERVER: repograph
+    expose:
+      - "7003"
+    volumes:
+      - repo-data:/app/workspace
+    environment:
+      - REPO_DIR=${REPO_DIR:-/app/workspace/project}
+    restart: unless-stopped
+    depends_on:
+      agent-server:
+        condition: service_healthy
+
+  security-analyzer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+      args:
+        SERVER: security_analyzer
+    expose:
+      - "7004"
+    restart: unless-stopped
+    depends_on:
+      agent-server:
+        condition: service_healthy
+
+  health-dashboard:
+    image: curlimages/curl:latest
+    entrypoint: >
+      sh -c '
+        while true; do
+          echo "=== Canvas :3002 ==="; curl -sf http://localhost:3002/ || echo "DOWN";
+          echo "=== Forge-OH BFF :8081 ==="; curl -sf http://localhost:8081/health || echo "DOWN";
+          echo "=== Agent Server :18000 ==="; curl -sf http://localhost:18000/health || echo "DOWN";
+          sleep 30;
+        done
+      '
+    depends_on:
+      canvas:
+        condition: service_healthy
+      forge-oh-bff:
+        condition: service_healthy
+      agent-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  episodic-memory-data:
+  repo-data:

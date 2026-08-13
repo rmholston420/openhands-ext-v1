@@ -1,0 +1,77 @@
+# openhands-ext-v1 — production-hardening pipeline for OpenHands SDK
+# Kosmos Tektos component
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openhands-ext"
+version = "1.0.0"
+description = "Production-hardening pipeline for OpenHands SDK; Kosmos Tektos agent component"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "openhands-sdk>=1.41",
+    "pydantic>=2.0",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.4",
+    "mypy>=1.0",
+]
+serve = [
+    "uvicorn>=0.24",
+    "fastapi>=0.104",
+]
+mcp = [
+    "mcp>=1.0",
+]
+test = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.25",
+]
+all = [
+    "openhands-ext[dev,serve,mcp,test]",
+]
+
+[project.scripts]
+# TODO: expose entry points as CLI tools when config/agent.py becomes runnable
+# openhands-ext-build = "openhands_ext.config.agent:build_agent"
+
+[tool.setuptools.packages.find]
+include = ["config*", "mcp_servers*"]
+exclude = ["tests*", "bench*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]  # line length handled by formatter
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "bench/tests"]
+asyncio_mode = "auto"
+addopts = "-v --tb=short"
+
+[tool.mypy]
+python_version = "3.10"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
