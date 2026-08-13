@@ -6,7 +6,7 @@ the install pattern for every Forge-OH MCP server (Phases 5-7).
 
 | Directory | Phase | Source | Status |
 |---|---|---|---|
-| `gpu-monitor/` | 5 | `Forge-OH/bff/services/gpu_monitor.py` | scaffold (empty) |
+|| `gpu-monitor/` | 5 | `Forge-OH/bff/services/gpu_monitor.py` | **VENDORED** (38 tests, real GPU smoke) |
 | `inference-backends/` | 6 | `Forge-OH/bff/services/inference_backends/` | scaffold (empty) |
 | `episodic-memory/` | 6 | `Forge-OH/bff/services/episodic_memory.py` | scaffold (empty) |
 | `repograph/` | 7 | `Forge-OH/openhands_tools_ext/repograph/{index,parser,store}.py` | scaffold (empty) |

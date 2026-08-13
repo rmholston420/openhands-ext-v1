@@ -70,15 +70,16 @@ Both donors are owned by the same GitHub user (`rmholston420`) as this repo.
 
 ## Phase 5 — GPU Telemetry MCP Server
 
-#### `gpu_monitor` — PLANNED
+#### `gpu_monitor` — VENDORED
 - **Source:** https://github.com/rmholston420/Forge-OH/blob/df73ebed/bff/services/gpu_monitor.py
 - **Commit / Version:** `d870a7e38a1f8b33b931e3c719e957879b7fc2e6` (last commit touching this file)
 - **License:** MIT (Forge-OH root LICENSE)
-- **Kosmos location:** `mcp-servers/gpu-monitor/gpu_monitor.py` (planned)
-- **Port(s):** `GPUTelemetryPort` (new MCP tool: `gpu_status`)
-- **Modifications:** Per spec §Phase 5 — extend `gpu_status()` to report the process name/role (coder/planner/embedder) bound to the GPU, not just utilization/temperature. Wrap behind `supergateway` (§2.2). Adapter code, not just config, needed if llama.cpp wins any role.
-- **ADR:** — (Phase 5 execution)
+- **Kosmos location:** `mcp_servers/gpu_monitor/gpu_monitor.py`
+- **Port(s):** `GPUTelemetryPort` (MCP tools: `gpu_status`, `gpu_history`, `gpu_health`)
+- **Modifications:** Rewritten as a standalone `fastmcp` MCP server with role detection (coder/planner/embedder via `/proc/<pid>/comm` + `/proc/<pid>/cmdline`), real-time ring buffer history, and health scoring. Extended Forge-OH's `gpu_monitor.py` to add: (1) `_detect_role()` async function that maps GPU processes to their OpenHands role; (2) `_RingBuffer` for 15-minute rolling history; (3) MCP tool interface (`gpu_status`, `gpu_history`, `gpu_health`); (4) `GpuSample`/`GpuProcessSample` dataclasses with dict serialization; (5) environment config for thresholds (warn at 52°C, cutoff at 83°C, critical at 88°C, 2s poll). All 38 tests pass including real GPU smoke test against RTX 5090.
+- **ADR:** — (Phase 5 execution complete)
 - **Logged:** 2026-08-10 23:24 EDT
+- **Vendored:** 2026-08-13 18:00 EDT
 
 ---
 
