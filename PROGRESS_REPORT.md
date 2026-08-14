@@ -1,7 +1,7 @@
 # OpenHands-Ext v1 — Progress Report
 
 **Date:** 2026-08-13  
-**Last commit:** `d7f566d` — Self-improvement loop architecture: continuous improvement system
+**Last commit:** `895714b` — fix: add PROGRESS_REPORT.md to LocalWorkspace allow-list
 
 ---
 
