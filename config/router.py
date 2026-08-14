@@ -44,6 +44,9 @@ class CoderPlannerRouter(RouterLLM):
     both `messages` AND `call_context`, then delegates to the base LLM's
     `completion()` for the actual API call. When the SDK forwards
     `call_context` natively, this override becomes a no-op and can be removed.
+    
+    NOTE (SDK 1.42+): select_llm no longer accepts call_context; routing
+    is done via the message heuristic (fallback_message_heuristic).
     """
 
     router_name: str = "coder_planner_router"
@@ -56,6 +59,31 @@ class CoderPlannerRouter(RouterLLM):
     # is not populated by DelegateTool dispatch. See ADR-0033 contingency.
     fallback_message_heuristic: bool = False
 
+    def select_llm(self, messages: list[Message]) -> str:
+        """Route to planner if last user message contains [role:planner] marker.
+        
+        SDK 1.42+ stores Message.content as list[TextContent|ImageContent|...],
+        so we must extract text from blocks before searching for the marker.
+        """
+        if self.fallback_message_heuristic and messages:
+            last_user = None
+            for m in reversed(messages):
+                if getattr(m, "role", None) == "user":
+                    last_user = m
+                    break
+            if last_user is not None:
+                content = getattr(last_user, "content", "") or ""
+                # SDK 1.42+ : content is list[TextContent|ImageContent|...]
+                if isinstance(content, list):
+                    text = "".join(
+                        str(getattr(block, "text", "") or "") for block in content
+                    )
+                else:
+                    text = str(content)
+                if "[role:planner]" in text:
+                    return self.PLANNER_KEY
+        return self.CODER_KEY
+
     def completion(
         self,
         messages: list[Message],
@@ -65,14 +93,8 @@ class CoderPlannerRouter(RouterLLM):
         call_context: "LLMCallContext | None" = None,
         **kwargs,
     ) -> "LLMResponse":
-        """Override base to pass `call_context` into `select_llm` (Path A).
-
-        Replicates `RouterLLM.completion()` body but calls the subclass's
-        `select_llm(messages, call_context)` instead of the base's
-        `select_llm(messages)`. The trailing delegation to `active_llm` is
-        identical to the base.
-        """
-        selected_model = self.select_llm(messages, call_context)
+        """Override base to use our select_llm, then delegate to active_llm."""
+        selected_model = self.select_llm(messages)
         self.active_llm = self.llms_for_routing[selected_model]
         logger.info(f"RouterLLM routing to {selected_model}...")
         return self.active_llm.completion(
@@ -83,53 +105,3 @@ class CoderPlannerRouter(RouterLLM):
             call_context=call_context,
             **kwargs,
         )
-
-    def select_llm(
-        self,
-        messages: list[Message],
-        call_context: "LLMCallContext | None" = None,
-    ) -> str:
-        """Select route from LLMCallContext.metadata['role'] (option 6c).
-
-        Reached via this subclass's overridden `completion()`, which
-        forwards `call_context` (Path A per ADR-0033 amend #4).
-        """
-        # Primary path: LLMCallContext metadata (option 6c)
-        if call_context is not None:
-            role = None
-            metadata = getattr(call_context, "metadata", None)
-            if isinstance(metadata, dict):
-                role = metadata.get(self.ROLE_METADATA_KEY)
-            if role == self.PLANNER_KEY:
-                logger.info("CoderPlannerRouter: metadata role=planner → planner")
-                return self.PLANNER_KEY
-            if role == self.CODER_KEY:
-                logger.info("CoderPlannerRouter: metadata role=coder → coder")
-                return self.CODER_KEY
-
-        # Fallback path (option 6b): message-content heuristic.
-        # SDK 1.41 Message.content is list[TextContent | ImageContent | ...];
-        # older shapes may be a bare str. Handle both.
-        if self.fallback_message_heuristic and messages:
-            last_user = None
-            for m in reversed(messages):
-                if getattr(m, "role", None) == "user":
-                    last_user = m
-                    break
-            if last_user is not None:
-                content = getattr(last_user, "content", "") or ""
-                if isinstance(content, list):
-                    text = "".join(
-                        str(getattr(block, "text", "") or "") for block in content
-                    )
-                else:
-                    text = str(content)
-                if "[role:planner]" in text:
-                    logger.info(
-                        "CoderPlannerRouter: fallback heuristic matched → planner"
-                    )
-                    return self.PLANNER_KEY
-
-        # Default: coder
-        logger.info("CoderPlannerRouter: default → coder")
-        return self.CODER_KEY

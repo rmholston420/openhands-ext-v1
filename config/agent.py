@@ -52,11 +52,17 @@ from config.router import CoderPlannerRouter
 # Endpoints (ADR-0017 amend, ADR-0023/0025, ADR-0029, ADR-0031)
 # ---------------------------------------------------------------------------
 
-CODER_MODEL = "openai/qwen3-coder-30b-a3b-instruct-awq-4bit"
-CODER_BASE_URL = "http://127.0.0.1:8100/v1"
+# Both coder and planner use the same Qwen3.6-35B-A3B-UD-Q4_K_XL on llama.cpp :8081
+# — this is the same model Karl runs on.
 
-PLANNER_MODEL = "openai/qwen3_6-27b-q6k"
-PLANNER_BASE_URL = "http://127.0.0.1:8082/v1"
+_SHARED_MODEL = "openai/qwen3_6-35b-a3b-ud-q4kxl"
+_SHARED_BASE_URL = "http://127.0.0.1:8081/v1"
+
+CODER_MODEL = _SHARED_MODEL
+CODER_BASE_URL = _SHARED_BASE_URL
+
+PLANNER_MODEL = _SHARED_MODEL
+PLANNER_BASE_URL = _SHARED_BASE_URL
 
 EMBEDDER_MODEL = "qwen3-embedding-4B-Q8_0"
 EMBEDDER_BASE_URL = "http://127.0.0.1:8090/v1"
