@@ -50,8 +50,7 @@ all = [
 ]
 
 [project.scripts]
-# TODO: expose entry points as CLI tools when config/agent.py becomes runnable
-# openhands-ext-build = "openhands_ext.config.agent:build_agent"
+openhands-ext = "config.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["config*", "mcp_servers*"]

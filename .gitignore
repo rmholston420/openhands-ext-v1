@@ -123,3 +123,7 @@ tests/smoke/probe_*.py
 # older smoke iterations (superseded by test_openhands_suite_v3.py)
 tests/smoke/test_openhands_suite.py
 tests/smoke/test_openhands_suite_v2.py
+
+# Progress reports and CLI config
+PROGRESS_REPORT.md
+config/cli.py
